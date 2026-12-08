@@ -1,0 +1,10 @@
+streamlit
+datasets
+sentence-transformers
+huggingface_hub
+nltk
+scikit-learn
+scipy
+numpy
+pandas
+matplotlib
