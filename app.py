@@ -9,8 +9,8 @@ import pandas as pd
 import streamlit as st
 
 from data import load_pairs
+from ensemble import ensemble_similarity, evaluate_baselines, evaluate_ensemble
 from errors import worst_pairs
-from evaluate import evaluate as evaluate_methods
 from preprocess import normalize_ar, prep, tokenize
 from sbert_sim import ALL_METHODS, MODEL as SBERT_NAME, cross_lingual, sbert_sim
 from w2v_sim import load_vectors, neighbours
@@ -64,7 +64,7 @@ def all_sims(s1, s2, lang):
 
 @st.cache_data(show_spinner="Scoring all sentence pairs...")
 def evaluate(lang):
-    return evaluate_methods(lang, ALL_METHODS)
+    return evaluate_baselines(lang)
 
 
 # ---------- Pages ----------
@@ -83,8 +83,8 @@ def page_overview():
     st.markdown("### Your project workspace")
     cols = st.columns(4)
     tiles = [
-        ("01", "Compare", "Score two English or Arabic sentences with six methods."),
-        ("02", "Evaluate", "Measure model agreement with human ratings."),
+        ("01", "Compare", "Score sentences with six methods and a learned ensemble."),
+        ("02", "Evaluate", "Measure each model's agreement with human ratings."),
         ("03", "Investigate", "Find the sentence pairs models rank incorrectly."),
         ("04", "Explore words", "Discover related words in pretrained vectors."),
     ]
@@ -114,6 +114,10 @@ def page_compare():
                        placeholder="Type or paste a sentence…")
     b = right.text_area("Sentence B", key="text2", height=145,
                        placeholder="Type or paste a sentence…")
+    include_ensemble = st.checkbox(
+        "Include the learned ensemble estimate",
+        help="First use trains and selects a score-combining model on separate STS training data.",
+    )
     if not st.button("✦  Compare sentences", type="primary", use_container_width=True):
         return
     if not a.strip() or not b.strip():
@@ -133,22 +137,55 @@ def page_compare():
         column_config={"Cosine similarity": st.column_config.NumberColumn(format="%.3f")},
     )
     st.caption("Higher cosine similarity indicates more similar representations. Results are model estimates, not human judgments.")
+    if include_ensemble:
+        if ar[0] != ar[1]:
+            st.info("The learned ensemble is trained for same-language pairs; this mixed-language pair uses Sentence-BERT.")
+        else:
+            lang = "ar" if ar[0] else "en"
+            with st.spinner("Training the ensemble on separate sentence-pair data…"):
+                estimate = ensemble_similarity(a, b, lang)
+            st.metric("Learned ensemble estimate", f"{estimate:.2f} / 5")
+            st.caption("This is a predicted human similarity rating on a 0–5 scale, shown separately from cosine scores.")
 
 
 def page_evaluation():
     st.header("Evaluation on SemEval-2017 STS")
     st.caption("Compare each method with human similarity ratings on 250 sentence pairs per language.")
     st.info("Pearson measures linear agreement; Spearman measures whether model and human rankings move together. Both range from −1 to 1.")
+    st.caption("The first run also computes ensemble features for thousands of training pairs and may take several minutes; models are cached for the current app session.")
     if st.button("Run evaluation", type="primary"):
         st.session_state.run_eval = True
     if not st.session_state.get("run_eval"):
         return
+    st.info("The ensemble is trained on a separate STS corpus. Mirrored pairs and exact matches to the SemEval test set are removed; model candidates are selected with five-fold cross-validation on training data.")
     outputs = {l: evaluate(l) for l in LANGS}
     results = pd.concat([outputs[l][1] for l in LANGS], ignore_index=True)
+    selected = {}
+    for lang, language_name in LANGS.items():
+        with st.spinner(f"Training and evaluating the {language_name} ensemble…"):
+            predictions, model_info = evaluate_ensemble(lang)
+        preds = outputs[lang][0].copy()
+        preds["Learned ensemble"] = predictions
+        outputs[lang] = (preds, outputs[lang][1])
+        selected[language_name] = model_info
+        results = pd.concat([results, pd.DataFrame([{
+            "language": lang,
+            "method": "Learned ensemble",
+            "Pearson": model_info["Pearson"],
+            "Spearman": model_info["Spearman"],
+        }])], ignore_index=True)
     st.subheader("Method scorecard")
     st.dataframe(results.pivot(index="method", columns="language",
                                values=["Pearson", "Spearman"]).round(3),
                  use_container_width=True)
+    leaders = results.loc[results.groupby("language").Spearman.idxmax(),
+                          ["language", "method", "Pearson", "Spearman"]]
+    st.markdown("#### Best held-out method by language")
+    st.dataframe(leaders, hide_index=True, use_container_width=True)
+    st.caption("Ensemble selection: " + " · ".join(
+        f"{language}: {info['Selected model']} (5-fold training Spearman {info['CV scores'][info['Selected model']]:.3f}, {info['Training pairs']:,} pairs)"
+        for language, info in selected.items()
+    ))
     st.download_button("Download results.csv", results.to_csv(index=False),
                        "results.csv", "text/csv")
 
@@ -163,10 +200,12 @@ def page_evaluation():
         st.subheader(f"{name}: human score (x) vs model similarity (y)")
         preds = outputs[l][0]
         df = load_pairs(f"{l}-{l}")
-        fig, axes = plt.subplots(2, 3, figsize=(12, 7), sharex=True)
+        fig, axes = plt.subplots(2, 4, figsize=(14, 7), sharex=True)
         for ax, m in zip(axes.flat, preds):
             ax.scatter(df.score, preds[m], s=8, alpha=.5)
             ax.set_title(m)
+        for ax in axes.flat[len(preds):]:
+            ax.set_visible(False)
         fig.tight_layout()
         st.pyplot(fig)
         plt.close(fig)
