@@ -19,9 +19,24 @@ from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 st.set_page_config(page_title="Sentence similarity: English and Arabic", layout="wide")
-# Text boxes pick left-to-right or right-to-left from what is typed
-st.markdown("<style>input, textarea {unicode-bidi: plaintext; text-align: start;}</style>",
-            unsafe_allow_html=True)
+# Keep a clear visual hierarchy while preserving Streamlit's familiar controls.
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root { --ink:#182b3a; --teal:#087e78; --line:#e5edf0; }
+.stApp { background:linear-gradient(180deg,#f4f8f8 0,#fff 340px); color:var(--ink); }
+.block-container { max-width:1240px; padding-top:2.2rem; padding-bottom:4rem; }
+h1,h2,h3 {font-family:'Manrope',sans-serif!important; letter-spacing:-.035em; color:var(--ink);}
+h1 {font-size:2.45rem!important;} h2 {font-size:1.7rem!important;}
+p, label, button, [data-testid="stCaptionContainer"] {font-family:'DM Sans',sans-serif;}
+[data-testid="stSidebar"] {background:#f2f7f7;border-right:1px solid var(--line);}
+[data-testid="stMetric"] {background:white;border:1px solid var(--line);padding:1rem 1.1rem;border-radius:14px;}
+div.stButton>button {border-radius:10px;border:1px solid var(--line);font-weight:600;}
+div.stButton>button[kind="primary"] {background:var(--teal);border-color:var(--teal);}
+textarea,input {unicode-bidi:plaintext;text-align:start;}
+[data-testid="stDataFrame"], [data-testid="stTable"] {border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+</style>
+""", unsafe_allow_html=True)
 
 LANGS = {"en": "English", "ar": "Arabic"}
 DATASET = "mteb/sts17-crosslingual-sts"
@@ -200,12 +215,15 @@ def set_example(a, b):
 
 def page_compare():
     st.header("Compare two texts")
+    st.caption("Explore how six similarity methods judge the meaning of a sentence pair.")
     examples = [("car", "automobile"), ("سيارة", "عربة"), ("He is happy", "He is not happy")]
     for col, (a, b) in zip(st.columns(3), examples):
         col.button(f"{a} / {b}", on_click=set_example, args=(a, b), use_container_width=True)
     left, right = st.columns(2)
-    a = left.text_area("Text 1", key="text1")
-    b = right.text_area("Text 2", key="text2")
+    a = left.text_area("Sentence A", key="text1", height=145,
+                       placeholder="Type or paste a sentence…")
+    b = right.text_area("Sentence B", key="text2", height=145,
+                       placeholder="Type or paste a sentence…")
     if not st.button("Compare texts", type="primary"):
         return
     if not a.strip() or not b.strip():
@@ -217,24 +235,27 @@ def page_compare():
         scores = {"Sentence-BERT": sbert_sim(a, b)}
     else:
         scores = all_sims(a, b, "ar" if ar[0] else "en")
-    table = pd.DataFrame({"method": list(scores), "similarity": list(scores.values())})
+    best = max(scores, key=scores.get)
+    st.success(f"Closest match by this set of methods: **{best}** ({scores[best]:.3f})")
+    table = pd.DataFrame({"Method": list(scores), "Cosine similarity": list(scores.values())})
     st.dataframe(
         table, hide_index=True, use_container_width=True,
-        column_config={"similarity": st.column_config.ProgressColumn(
-            "similarity", min_value=0.0, max_value=1.0, format="%.3f")},
+        column_config={"Cosine similarity": st.column_config.NumberColumn(format="%.3f")},
     )
-    st.caption("Cosine similarity. Negative values show as numbers with an empty bar.")
+    st.caption("Higher cosine similarity indicates more similar representations. Results are model estimates, not human judgments.")
 
 
 def page_evaluation():
     st.header("Evaluation on SemEval-2017 STS")
-    st.write("Correlation with human scores (0-5) on 250 pairs per language.")
+    st.caption("Compare each method with human similarity ratings on 250 sentence pairs per language.")
+    st.info("Pearson measures linear agreement; Spearman measures whether model and human rankings move together. Both range from −1 to 1.")
     if st.button("Run evaluation", type="primary"):
         st.session_state.run_eval = True
     if not st.session_state.get("run_eval"):
         return
     outputs = {l: evaluate(l) for l in LANGS}
     results = pd.concat([outputs[l][1] for l in LANGS], ignore_index=True)
+    st.subheader("Method scorecard")
     st.dataframe(results.pivot(index="method", columns="language",
                                values=["Pearson", "Spearman"]).round(3),
                  use_container_width=True)
@@ -264,6 +285,7 @@ def page_evaluation():
 
 def page_errors():
     st.header("Error analysis")
+    st.caption("Find sentence pairs that are hardest for a selected method to rank correctly.")
     st.write("Pairs where a method's ranking disagrees most with the human ranking. "
              "Read them and label the cause: negation, paraphrase, word order or missing words.")
     c1, c2, c3 = st.columns(3)
@@ -286,6 +308,7 @@ def page_errors():
 
 def page_cross():
     st.header("Cross-lingual: English vs Arabic")
+    st.caption("Test whether a multilingual model can compare sentences written in different languages.")
     st.write("TF-IDF cannot match different alphabets and the two Word2Vec spaces are not "
              "aligned, so only Sentence-BERT is used.")
     if st.button("Run cross-lingual test", type="primary"):
@@ -294,6 +317,7 @@ def page_cross():
 
 def page_words():
     st.header("Nearest words")
+    st.caption("Explore which words have the closest Wikipedia2Vec embeddings.")
     c1, c2, c3 = st.columns([1, 2, 1])
     lang = c1.selectbox("Language", list(LANGS), format_func=LANGS.get)
     word = c2.text_input("Word", placeholder="university or جامعة")
@@ -307,17 +331,22 @@ def page_words():
 
 
 PAGES = {
-    "Compare texts": page_compare,
-    "Evaluation": page_evaluation,
-    "Error analysis": page_errors,
-    "Cross-lingual": page_cross,
-    "Nearest words": page_words,
+    "✦  Compare texts": page_compare,
+    "▥  Evaluation": page_evaluation,
+    "⌕  Error analysis": page_errors,
+    "⇄  Cross-lingual": page_cross,
+    "◉  Nearest words": page_words,
 }
 
-st.title("TF-IDF vs Word2Vec vs Sentence-BERT")
-choice = st.sidebar.radio("Page", list(PAGES))
+st.title("Sentence similarity lab")
+st.caption("A bilingual workspace for comparing classic and modern NLP methods.")
+choice = st.sidebar.radio("Explore", list(PAGES), label_visibility="visible")
+st.sidebar.markdown("---")
+st.sidebar.markdown("### About this project\nCompare English and Arabic sentence meaning with six methods, inspect model errors, and evaluate against human ratings.")
+st.sidebar.markdown("**Languages**\n\n🇬🇧 English · 🇪🇬 العربية")
+st.sidebar.markdown("---")
 st.sidebar.markdown(
-    "**Resources**\n"
+    "**Learn more**\n"
     "- [TfidfVectorizer](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)\n"
     "- [Wikipedia2Vec](https://wikipedia2vec.github.io/wikipedia2vec/) ([paper](https://arxiv.org/abs/1812.06280))\n"
     "- [Sentence Transformers](https://sbert.net/) ([paper](https://arxiv.org/abs/1908.10084))\n"
