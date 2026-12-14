@@ -11,6 +11,7 @@ import streamlit as st
 from data import load_pairs
 from errors import worst_pairs
 from evaluate import evaluate as evaluate_methods
+from preprocess import normalize_ar, prep, tokenize
 from sbert_sim import ALL_METHODS, MODEL as SBERT_NAME, cross_lingual, sbert_sim
 from w2v_sim import load_vectors, neighbours
 
@@ -172,6 +173,50 @@ def page_evaluation():
         st.caption(f"Word2Vec vocabulary coverage: {load_vectors(l)[1]:.1%}")
 
 
+def page_preprocessing():
+    st.subheader("Preprocessing output")
+    st.caption("Enter a sentence to inspect the tokens produced at each preprocessing step.")
+    lang = st.selectbox("Text language", list(LANGS), format_func=LANGS.get,
+                        key="preprocess_language")
+    samples = {
+        "en": "The children are not playing in the garden.",
+        "ar": "الأطفال لا يلعبون في الحديقة.",
+    }
+    text = st.text_area("Text to preprocess", value=samples[lang],
+                        key=f"preprocess_text_{lang}", height=110)
+    if not text.strip():
+        st.info("Enter some text to see the preprocessing output.")
+        return
+
+    raw_tokens = tokenize(text, lang)
+    normalized = [normalize_ar(token) for token in raw_tokens] if lang == "ar" else raw_tokens
+    clean_tokens = prep(text, lang, "clean")
+    stemmed_tokens = prep(text, lang, "stem")
+    count_cols = st.columns(3)
+    count_cols[0].metric("Input tokens", len(raw_tokens))
+    count_cols[1].metric("After stopword removal", len(clean_tokens))
+    count_cols[2].metric("After stemming", len(stemmed_tokens))
+    rows = [
+        {"Stage": "Tokenization", "Output": " · ".join(raw_tokens)},
+        {"Stage": "Arabic normalization" if lang == "ar" else "Normalized tokens",
+         "Output": " · ".join(normalized)},
+        {"Stage": "Stopword removal", "Output": " · ".join(clean_tokens)},
+        {"Stage": "Stemming", "Output": " · ".join(stemmed_tokens)},
+    ]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.caption("Negation words such as “not” and “لا” are kept during stopword removal because they can reverse a sentence’s meaning.")
+
+
+def page_preprocessing_evaluation():
+    st.header("Preprocessing & evaluation")
+    st.caption("Inspect text transformations and review how the models perform against human ratings.")
+    preprocessing_tab, evaluation_tab = st.tabs(["Preprocessing output", "Evaluation output"])
+    with preprocessing_tab:
+        page_preprocessing()
+    with evaluation_tab:
+        page_evaluation()
+
+
 def page_errors():
     st.header("Error analysis")
     st.caption("Find sentence pairs that are hardest for a selected method to rank correctly.")
@@ -217,6 +262,7 @@ def page_words():
 PAGES = {
     "⌂  Project overview": page_overview,
     "✦  Compare texts": page_compare,
+    "⚙  Preprocessing & evaluation": page_preprocessing_evaluation,
     "▥  Evaluation": page_evaluation,
     "⌕  Error analysis": page_errors,
     "⇄  Cross-lingual": page_cross,
