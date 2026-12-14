@@ -1,0 +1,105 @@
+# Bilingual Sentence Similarity Lab
+
+An interactive NLP project for comparing sentence meaning in **English and Arabic**. Explore classic text-matching methods alongside multilingual sentence embeddings, inspect model errors, and evaluate model scores against human judgments.
+
+## Project at a glance
+
+- **Languages:** English and Arabic, with English–Arabic comparison through Sentence-BERT
+- **Application:** Streamlit web app
+- **Benchmark:** SemEval-2017 STS cross-lingual dataset, loaded from Hugging Face Datasets
+- **Methods:** TF-IDF, Word2Vec, and multilingual Sentence-BERT
+- **Interface:** Project overview, example comparisons, light and dark themes, and analysis tools
+
+## Features
+
+| Workspace | What you can do |
+| --- | --- |
+| **Project overview** | Get oriented, browse the project features, and see the team credits. |
+| **Compare texts** | Compare a sentence pair with six methods. English–Arabic pairs use the multilingual Sentence-BERT model. |
+| **Evaluation** | Compare model scores with human ratings using Pearson and Spearman correlations. Explore charts and download the results as CSV. |
+| **Error analysis** | Review sentence pairs where a selected model’s ranking differs most from the human ranking. |
+| **Cross-lingual** | Evaluate Sentence-BERT on English–Arabic benchmark pairs. |
+| **Nearest words** | Explore neighboring English or Arabic words in Wikipedia2Vec embeddings. |
+
+Use the **Dark mode** switch in the sidebar to change the app’s appearance.
+
+## Methods
+
+- **TF-IDF:** cosine similarity over weighted token counts.
+- **TF-IDF – stopwords:** TF-IDF after stopword removal. Negation terms are retained because they can change sentence meaning.
+- **TF-IDF + stemming:** TF-IDF after stopword removal and English or Arabic stemming.
+- **Word2Vec mean:** averages the available pretrained word vectors for each sentence.
+- **Word2Vec TF-IDF weighted:** averages word vectors using TF-IDF weights.
+- **Sentence-BERT:** compares multilingual transformer sentence embeddings.
+
+## Run locally
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/michaelakram10/DataMining.git
+cd DataMining
+```
+
+### 2. Install dependencies
+
+It is recommended to use a virtual environment.
+
+```bash
+python -m venv .venv
+```
+
+Activate it, then install the packages:
+
+```bash
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# macOS / Linux
+source .venv/bin/activate
+
+# Install project dependencies
+python -m pip install -r requirements.txt
+```
+
+### 3. Start the app
+
+```bash
+streamlit run app.py
+```
+
+Streamlit will print a local URL to open in your browser. The first run may take longer while the app downloads the dataset, NLTK stopwords, pretrained Word2Vec vectors, and Sentence-BERT model. Internet access is needed for these resources.
+
+## Project files
+
+```text
+.
+├── app.py              # Streamlit interface, preprocessing, models, and evaluation
+├── requirements.txt    # Python dependencies
+├── Project_Report.docx # Project report with explanations and complete source appendix
+└── README.md           # Project overview and setup guide
+```
+
+## Project team
+
+- Michael Akram Naeem
+- Yasser Yasser Mahmoud
+- Mahgoub hany Mahgoub
+- Yousef Basem Eldesouky
+- Mohamed Mohamed Fawzy
+
+## Report
+
+See [Project_Report.docx](Project_Report.docx) for the project objectives, feature descriptions, method explanations, source-code walkthrough, run instructions, and full `app.py` listing.
+
+## Notes on results
+
+Similarity scores are model estimates. Pearson and Spearman correlations summarize agreement with human ratings across benchmark examples; they do not guarantee that a model understands every individual sentence. Word2Vec results depend on how many input words are present in its vocabulary.
+
+## References
+
+- [Scikit-learn TF-IDF Vectorizer](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)
+- [Wikipedia2Vec](https://wikipedia2vec.github.io/wikipedia2vec/) · [Paper](https://arxiv.org/abs/1812.06280)
+- [Sentence Transformers](https://sbert.net/) · [Paper](https://arxiv.org/abs/1908.10084)
+- [Multilingual MiniLM model](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)
+- [SemEval-2017 STS dataset](https://huggingface.co/datasets/mteb/sts17-crosslingual-sts)
