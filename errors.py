@@ -1,12 +1,13 @@
 from data import load_pairs
-from evaluate import evaluate
-from sbert_sim import ALL_METHODS
+from evaluate import _batch_methods
 
 
 def worst_pairs(lang, method, n=5):
-    preds, _ = evaluate(lang, {method: ALL_METHODS[method]})
     df = load_pairs(f"{lang}-{lang}").copy()
-    df["model"] = preds[method].values
+    scorers = _batch_methods()
+    if method not in scorers:
+        raise ValueError(f"Unknown evaluation method: {method}")
+    df["model"] = scorers[method](df, lang)
     df["gap"] = df.model.rank(pct=True) - df.score.rank(pct=True)
     idx = df.gap.abs().sort_values(ascending=False).index[:n]
     return df.loc[idx, ["sentence1", "sentence2", "score", "model", "gap"]]

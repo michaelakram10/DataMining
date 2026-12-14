@@ -110,6 +110,8 @@ See [Project_Report.docx](Project_Report.docx) for the project objectives, featu
 
 Similarity scores are model estimates. Pearson and Spearman correlations summarize agreement with human ratings across benchmark examples; they do not guarantee that a model understands every individual sentence. Word2Vec results depend on how many input words are present in its vocabulary.
 
+The current held-out run used 250 SemEval-2017 STS pairs per language. The learned ensemble was selected from Ridge, Random Forest, Extra Trees, and Gradient Boosting with five-fold cross-validation on separate training pairs. English selected Ridge regression (Spearman **0.889**, Pearson **0.892**) and improved over the strongest individual method, Sentence-BERT (Spearman **0.869**). Arabic selected Gradient Boosting (Spearman **0.778**, Pearson **0.777**); Sentence-BERT remained the Arabic leader (Spearman **0.792**, Pearson **0.789**). The English-Arabic Sentence-BERT score was Spearman **0.812**. See [Project_Report.docx](Project_Report.docx) for the full method-by-method comparison and evaluation details.
+
 ## References
 
 - [Scikit-learn TF-IDF Vectorizer](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)

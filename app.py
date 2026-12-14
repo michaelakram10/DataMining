@@ -108,7 +108,7 @@ def page_compare():
     examples = [("car", "automobile"), ("سيارة", "عربة"), ("He is happy", "He is not happy")]
     st.markdown("**Try a sample pair**")
     for col, (a, b) in zip(st.columns(3), examples):
-        col.button(f"{a}  ↔  {b}", on_click=set_example, args=(a, b), use_container_width=True)
+        col.button(f"{a}  ↔  {b}", on_click=set_example, args=(a, b), width="stretch")
     left, right = st.columns(2)
     a = left.text_area("Sentence A", key="text1", height=145,
                        placeholder="Type or paste a sentence…")
@@ -118,7 +118,7 @@ def page_compare():
         "Include the learned ensemble estimate",
         help="First use trains and selects a score-combining model on separate STS training data.",
     )
-    if not st.button("✦  Compare sentences", type="primary", use_container_width=True):
+    if not st.button("✦  Compare sentences", type="primary", width="stretch"):
         return
     if not a.strip() or not b.strip():
         st.warning("Enter both texts, then compare.")
@@ -133,7 +133,7 @@ def page_compare():
     st.success(f"Closest match by this set of methods: **{best}** ({scores[best]:.3f})")
     table = pd.DataFrame({"Method": list(scores), "Cosine similarity": list(scores.values())})
     st.dataframe(
-        table, hide_index=True, use_container_width=True,
+        table, hide_index=True, width="stretch",
         column_config={"Cosine similarity": st.column_config.NumberColumn(format="%.3f")},
     )
     st.caption("Higher cosine similarity indicates more similar representations. Results are model estimates, not human judgments.")
@@ -177,11 +177,11 @@ def page_evaluation():
     st.subheader("Method scorecard")
     st.dataframe(results.pivot(index="method", columns="language",
                                values=["Pearson", "Spearman"]).round(3),
-                 use_container_width=True)
+                 width="stretch")
     leaders = results.loc[results.groupby("language").Spearman.idxmax(),
                           ["language", "method", "Pearson", "Spearman"]]
     st.markdown("#### Best held-out method by language")
-    st.dataframe(leaders, hide_index=True, use_container_width=True)
+    st.dataframe(leaders, hide_index=True, width="stretch")
     st.caption("Ensemble selection: " + " · ".join(
         f"{language}: {info['Selected model']} (5-fold training Spearman {info['CV scores'][info['Selected model']]:.3f}, {info['Training pairs']:,} pairs)"
         for language, info in selected.items()
@@ -242,7 +242,7 @@ def page_preprocessing():
         {"Stage": "Stopword removal", "Output": " · ".join(clean_tokens)},
         {"Stage": "Stemming", "Output": " · ".join(stemmed_tokens)},
     ]
-    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     st.caption("Negation words such as “not” and “لا” are kept during stopword removal because they can reverse a sentence’s meaning.")
 
 
@@ -271,7 +271,7 @@ def page_errors():
         st.session_state.show_errors = True
     if not st.session_state.get("show_errors"):
         return
-    st.dataframe(worst_pairs(lang, method, n), hide_index=True, use_container_width=True)
+    st.dataframe(worst_pairs(lang, method, n), hide_index=True, width="stretch")
 
 
 def page_cross():
@@ -295,7 +295,7 @@ def page_words():
         if table is None:
             st.warning("This word is not in the vocabulary. Try another spelling or language.")
         else:
-            st.dataframe(table, hide_index=True, use_container_width=True)
+            st.dataframe(table, hide_index=True, width="stretch")
 
 
 PAGES = {
