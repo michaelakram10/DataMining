@@ -83,7 +83,7 @@ Streamlit will print a local URL to open in your browser. The first run may take
 ├── evaluate.py         # Benchmark evaluation and score plots
 ├── errors.py           # Error-analysis helpers
 ├── requirements.txt    # Python dependencies
-├── Project_Report.docx # Project report and app.py source appendix
+├── Project_Report.docx # Project report and complete application/module source listings
 └── README.md           # Project overview and setup guide
 ```
 
@@ -99,7 +99,7 @@ The similarity and evaluation modules can also be run directly for small command
 
 ## Report
 
-See [Project_Report.docx](Project_Report.docx) for the project objectives, feature descriptions, method explanations, source-code walkthrough, run instructions, and full `app.py` listing.
+See [Project_Report.docx](Project_Report.docx) for the project objectives, feature descriptions, method explanations, source-code walkthrough, run instructions, and complete listings for `app.py` and the supporting modules.
 
 ## Notes on results
 
