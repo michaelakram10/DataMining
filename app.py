@@ -18,23 +18,45 @@ from scipy.stats import pearsonr, spearmanr
 from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-st.set_page_config(page_title="Sentence similarity: English and Arabic", layout="wide")
-# Keep a clear visual hierarchy while preserving Streamlit's familiar controls.
-st.markdown("""
+st.set_page_config(page_title="Bilingual Sentence Similarity Lab", page_icon="🧠", layout="wide")
+
+TEAM = [
+    "Michael Akram Naeem",
+    "Yasser Yasser Mahmoud",
+    "Mahgoub hany Mahgoub",
+    "Yousef Basem Eldesouky",
+    "Mohamed Mohamed Fawzy",
+]
+dark_mode = st.sidebar.toggle("Dark mode", value=False, key="dark_mode")
+palette = {
+    "bg": "#101820" if dark_mode else "#f4f8f8",
+    "surface": "#182630" if dark_mode else "#ffffff",
+    "sidebar": "#131f28" if dark_mode else "#edf4f4",
+    "ink": "#eff6f7" if dark_mode else "#182b3a",
+    "muted": "#a6bac3" if dark_mode else "#647789",
+    "line": "#30434d" if dark_mode else "#e1eaec",
+    "accent": "#43c5b5" if dark_mode else "#087e78",
+}
+# Theme is selected in the app itself, so switching does not depend on the
+# operating system or Streamlit's browser-level theme preference.
+st.markdown(f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-:root { --ink:#182b3a; --teal:#087e78; --line:#e5edf0; }
-.stApp { background:linear-gradient(180deg,#f4f8f8 0,#fff 340px); color:var(--ink); }
-.block-container { max-width:1240px; padding-top:2.2rem; padding-bottom:4rem; }
-h1,h2,h3 {font-family:'Manrope',sans-serif!important; letter-spacing:-.035em; color:var(--ink);}
-h1 {font-size:2.45rem!important;} h2 {font-size:1.7rem!important;}
-p, label, button, [data-testid="stCaptionContainer"] {font-family:'DM Sans',sans-serif;}
-[data-testid="stSidebar"] {background:#f2f7f7;border-right:1px solid var(--line);}
-[data-testid="stMetric"] {background:white;border:1px solid var(--line);padding:1rem 1.1rem;border-radius:14px;}
-div.stButton>button {border-radius:10px;border:1px solid var(--line);font-weight:600;}
-div.stButton>button[kind="primary"] {background:var(--teal);border-color:var(--teal);}
-textarea,input {unicode-bidi:plaintext;text-align:start;}
-[data-testid="stDataFrame"], [data-testid="stTable"] {border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+:root {{ color-scheme:{'dark' if dark_mode else 'light'}; --ink:{palette['ink']}; --muted:{palette['muted']}; --surface:{palette['surface']}; --sidebar:{palette['sidebar']}; --line:{palette['line']}; --accent:{palette['accent']}; --bg:{palette['bg']}; }}
+html, body, [data-testid="stAppViewContainer"], .stApp {{ background:var(--bg)!important; color:var(--ink)!important; }}
+.block-container {{ max-width:1240px; padding-top:2rem; padding-bottom:4rem; }}
+h1,h2,h3 {{font-family:'Manrope',sans-serif!important; letter-spacing:-.035em; color:var(--ink)!important;}}
+h1 {{font-size:2.45rem!important;}} h2 {{font-size:1.7rem!important;}}
+p, label, [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {{font-family:'DM Sans',sans-serif; color:var(--ink);}}
+[data-testid="stSidebar"] {{background:var(--sidebar)!important;border-right:1px solid var(--line);}}
+[data-testid="stHeader"] {{background:transparent!important;}}
+[data-testid="stMetric"], [data-testid="stVerticalBlockBorderWrapper"] {{background:var(--surface);border:1px solid var(--line);padding:1rem;border-radius:14px;}}
+div.stButton>button {{border-radius:10px;border:1px solid var(--line);font-weight:600;background:var(--surface);color:var(--ink);}}
+div.stButton>button[kind="primary"] {{background:var(--accent);border-color:var(--accent);color:{'#102328' if dark_mode else '#ffffff'};}}
+textarea,input,[data-baseweb="select"] > div {{unicode-bidi:plaintext;text-align:start;background-color:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important;}}
+[data-testid="stDataFrame"], [data-testid="stTable"] {{border:1px solid var(--line);border-radius:12px;overflow:hidden;}}
+[data-testid="stAlert"] {{border-radius:12px;}}
+[data-testid="stMarkdownContainer"] a {{color:var(--accent)!important;}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -213,18 +235,49 @@ def set_example(a, b):
     st.session_state.text1, st.session_state.text2 = a, b
 
 
+def page_overview():
+    st.markdown("""
+    <div style="padding:2.2rem 2.4rem;border-radius:24px;background:linear-gradient(120deg,#087e78,#164865);color:#fff;margin:1rem 0 1.4rem">
+      <div style="font-size:.78rem;letter-spacing:.13em;text-transform:uppercase;opacity:.82">Bilingual NLP · English + Arabic</div>
+      <div style="font-size:2.15rem;font-weight:800;line-height:1.15;margin:.7rem 0">Do these sentences<br>mean the same thing?</div>
+      <div style="font-size:1rem;max-width:660px;opacity:.9">Explore six approaches to sentence meaning, from word overlap to multilingual AI embeddings.</div>
+    </div>
+    """, unsafe_allow_html=True)
+    st.markdown("### Your project workspace")
+    cols = st.columns(4)
+    tiles = [
+        ("01", "Compare", "Score two English or Arabic sentences with six methods."),
+        ("02", "Evaluate", "Measure model agreement with human ratings."),
+        ("03", "Investigate", "Find the sentence pairs models rank incorrectly."),
+        ("04", "Explore words", "Discover related words in pretrained vectors."),
+    ]
+    for col, (number, title, description) in zip(cols, tiles):
+        with col:
+            with st.container(border=True):
+                st.caption(number)
+                st.markdown(f"#### {title}")
+                st.write(description)
+    st.markdown("### Built by")
+    with st.container(border=True):
+        team_cols = st.columns(3)
+        for i, name in enumerate(TEAM):
+            team_cols[i % 3].markdown(f"**{name}**")
+    st.caption("Choose a workspace from the left menu to get started. Use Appearance at the top of the menu to switch themes.")
+
+
 def page_compare():
     st.header("Compare two texts")
     st.caption("Explore how six similarity methods judge the meaning of a sentence pair.")
     examples = [("car", "automobile"), ("سيارة", "عربة"), ("He is happy", "He is not happy")]
+    st.markdown("**Try a sample pair**")
     for col, (a, b) in zip(st.columns(3), examples):
-        col.button(f"{a} / {b}", on_click=set_example, args=(a, b), use_container_width=True)
+        col.button(f"{a}  ↔  {b}", on_click=set_example, args=(a, b), use_container_width=True)
     left, right = st.columns(2)
     a = left.text_area("Sentence A", key="text1", height=145,
                        placeholder="Type or paste a sentence…")
     b = right.text_area("Sentence B", key="text2", height=145,
                        placeholder="Type or paste a sentence…")
-    if not st.button("Compare texts", type="primary"):
+    if not st.button("✦  Compare sentences", type="primary", use_container_width=True):
         return
     if not a.strip() or not b.strip():
         st.warning("Enter both texts, then compare.")
@@ -331,6 +384,7 @@ def page_words():
 
 
 PAGES = {
+    "⌂  Project overview": page_overview,
     "✦  Compare texts": page_compare,
     "▥  Evaluation": page_evaluation,
     "⌕  Error analysis": page_errors,
@@ -338,12 +392,14 @@ PAGES = {
     "◉  Nearest words": page_words,
 }
 
-st.title("Sentence similarity lab")
-st.caption("A bilingual workspace for comparing classic and modern NLP methods.")
+st.sidebar.markdown("## Similarity Lab")
 choice = st.sidebar.radio("Explore", list(PAGES), label_visibility="visible")
 st.sidebar.markdown("---")
 st.sidebar.markdown("### About this project\nCompare English and Arabic sentence meaning with six methods, inspect model errors, and evaluate against human ratings.")
 st.sidebar.markdown("**Languages**\n\n🇬🇧 English · 🇪🇬 العربية")
+with st.sidebar.expander("Project team"):
+    for member in TEAM:
+        st.write(member)
 st.sidebar.markdown("---")
 st.sidebar.markdown(
     "**Learn more**\n"
