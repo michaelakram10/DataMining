@@ -35,21 +35,51 @@ def load_vectors(lang, extra=200_000):
     return vecs, coverage
 
 
-def sent_vec(text, lang, weighted=False):
+def _tok_weight(tok, lang, w2v, tfidf, idf, vocab, max_idf):
+    key = next((v for v in variants(tok) if v in w2v), None)
+    if key is None:
+        return None, 1.0
+    w = 1.0
+    if tfidf is not None:
+        lookup = normalize_ar(tok) if lang == "ar" else tok
+        idx = vocab.get(lookup)
+        w = float(idf[idx]) if idx is not None else float(max_idf)
+    return key, w
+
+
+def batch_sent_vecs(texts, lang, weighted=False):
+    """Encode many texts into sentence vectors at once."""
     w2v, _ = load_vectors(lang)
-    tfidf = vectorizer(lang, "basic")
-    vecs, weights = [], []
-    for tok in tokenize(text, lang):
-        key = next((v for v in variants(tok) if v in w2v), None)
-        if key is None:
-            continue  # out-of-vocabulary word
-        w = 1.0
-        if weighted:
-            idx = tfidf.vocabulary_.get(normalize_ar(tok) if lang == "ar" else tok)
-            w = tfidf.idf_[idx] if idx is not None else tfidf.idf_.max()
-        vecs.append(w2v[key])
-        weights.append(w)
-    return np.average(vecs, axis=0, weights=weights) if vecs else np.zeros(100)
+    tfidf = vectorizer(lang, "basic") if weighted else None
+    idf = tfidf.idf_ if tfidf is not None else None
+    vocab = tfidf.vocabulary_ if tfidf is not None else {}
+    max_idf = float(tfidf.idf_.max()) if tfidf is not None else 1.0
+
+    out = []
+    for text in texts:
+        vecs, weights = [], []
+        for tok in tokenize(text, lang):
+            key, w = _tok_weight(tok, lang, w2v, tfidf, idf, vocab, max_idf)
+            if key is None:
+                continue
+            vecs.append(w2v[key])
+            weights.append(w)
+        if vecs:
+            out.append(np.average(np.stack(vecs), axis=0, weights=np.asarray(weights, dtype=np.float32)))
+        else:
+            out.append(np.zeros(100, dtype=np.float32))
+    return np.stack(out)
+
+
+def batch_w2v_sim(s1_list, s2_list, lang, weighted=False):
+    """Cosine similarity for many sentence pairs in one batched pass."""
+    v1 = batch_sent_vecs(s1_list, lang, weighted)
+    v2 = batch_sent_vecs(s2_list, lang, weighted)
+    n1 = np.linalg.norm(v1, axis=1)
+    n2 = np.linalg.norm(v2, axis=1)
+    denom = n1 * n2
+    denom = np.where(denom == 0, 1.0, denom)
+    return ((v1 * v2).sum(axis=1) / denom).astype(float)
 
 
 def cosine(a, b):
@@ -58,7 +88,7 @@ def cosine(a, b):
 
 
 def w2v_sim(s1, s2, lang, weighted=False):
-    return cosine(sent_vec(s1, lang, weighted), sent_vec(s2, lang, weighted))
+    return cosine(batch_sent_vecs([s1], lang, weighted)[0], batch_sent_vecs([s2], lang, weighted)[0])
 
 
 @lru_cache(maxsize=None)
@@ -89,7 +119,6 @@ def neighbours(word, lang, k=8):
 
 
 if __name__ == "__main__":
-    # This loader only knows words that occur in the dataset
     print(w2v_sim("A man is playing a guitar.", "A person plays music.", "en"))
     for lang in ("en", "ar"):
         print(lang, f"coverage: {load_vectors(lang)[1]:.1%}")
