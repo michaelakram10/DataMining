@@ -8,6 +8,7 @@ An interactive NLP project for comparing sentence meaning in **English and Arabi
 - **Application:** Streamlit web app
 - **Benchmark:** SemEval-2017 STS cross-lingual dataset, loaded from Hugging Face Datasets
 - **Methods:** TF-IDF, Word2Vec, and multilingual Sentence-BERT
+- **Learned ensemble:** a per-language score-combining regressor, selected from four candidates using five-fold cross-validation
 - **Interface:** Project overview, example comparisons, light and dark themes, and analysis tools
 
 ## Features
@@ -18,6 +19,7 @@ An interactive NLP project for comparing sentence meaning in **English and Arabi
 | **Compare texts** | Compare a sentence pair with six methods. English–Arabic pairs use the multilingual Sentence-BERT model. |
 | **Preprocessing & evaluation** | Inspect tokenization, Arabic normalization, stopword removal, and stemming outputs; view the benchmark evaluation in the same workspace. |
 | **Evaluation** | Compare model scores with human ratings using Pearson and Spearman correlations. Explore charts and download the results as CSV. |
+| **Learned ensemble** | During evaluation, train a score combiner on separate English/Arabic STS training pairs and compare it with the six base methods on the held-out SemEval test pairs. |
 | **Error analysis** | Review sentence pairs where a selected model’s ranking differs most from the human ranking. |
 | **Cross-lingual** | Evaluate Sentence-BERT on English–Arabic benchmark pairs. |
 | **Nearest words** | Explore neighboring English or Arabic words in Wikipedia2Vec embeddings. |
@@ -32,6 +34,7 @@ Use the **Dark mode** switch in the sidebar to change the app’s appearance.
 - **Word2Vec mean:** averages the available pretrained word vectors for each sentence.
 - **Word2Vec TF-IDF weighted:** averages word vectors using TF-IDF weights.
 - **Sentence-BERT:** compares multilingual transformer sentence embeddings.
+- **Learned ensemble:** learns from the six method scores. Ridge regression, random forest, extra trees, and gradient boosting are compared with five-fold cross-validation; the selected model is then evaluated on the untouched SemEval test split.
 
 ## Run locally
 
@@ -69,7 +72,7 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Streamlit will print a local URL to open in your browser. The first run may take longer while the app downloads the dataset, NLTK stopwords, pretrained Word2Vec vectors, and Sentence-BERT model. Internet access is needed for these resources.
+Streamlit will print a local URL to open in your browser. The first run may take longer while the app downloads the benchmark and training datasets, NLTK stopwords, pretrained Word2Vec vectors, and Sentence-BERT model. Training the learned ensemble scores thousands of sentence pairs and may take several minutes. Internet access is needed for these resources.
 
 ## Project files
 
@@ -82,6 +85,7 @@ Streamlit will print a local URL to open in your browser. The first run may take
 ├── w2v_sim.py          # Word2Vec sentence embeddings and similarity
 ├── sbert_sim.py        # Sentence-BERT similarity and cross-lingual evaluation
 ├── evaluate.py         # Benchmark evaluation and score plots
+├── ensemble.py         # Cross-validated score-combining regressors
 ├── errors.py           # Error-analysis helpers
 ├── requirements.txt    # Python dependencies
 ├── Project_Report.docx # Project report and complete application/module source listings
@@ -113,3 +117,4 @@ Similarity scores are model estimates. Pearson and Spearman correlations summari
 - [Sentence Transformers](https://sbert.net/) · [Paper](https://arxiv.org/abs/1908.10084)
 - [Multilingual MiniLM model](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)
 - [SemEval-2017 STS dataset](https://huggingface.co/datasets/mteb/sts17-crosslingual-sts)
+- [Bilingual STS training pairs](https://huggingface.co/datasets/silma-ai/silma-arabic-english-sts-dataset-v1.0)

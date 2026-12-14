@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from huggingface_hub import hf_hub_download
 
-from data import load_pairs
+from data import load_pairs, load_training_pairs
 from preprocess import normalize_ar, tokenize
 from tfidf_sim import vectorizer
 
@@ -16,7 +16,7 @@ def variants(tok):
 @lru_cache(maxsize=None)
 def load_vectors(lang, extra=200_000):
     """Load dataset words and frequent vectors for nearest-neighbor search."""
-    df = load_pairs(f"{lang}-{lang}")
+    df = pd.concat([load_pairs(f"{lang}-{lang}"), load_training_pairs(lang)], ignore_index=True)
     toks = [t for s in pd.concat([df.sentence1, df.sentence2]) for t in tokenize(s, lang)]
     needed = {v for t in toks for v in variants(t)}
     name = f"{lang}wiki_20180420_100d"
