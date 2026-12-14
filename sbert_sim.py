@@ -19,12 +19,18 @@ def sbert_sim(s1, s2):
     return float(a @ b)
 
 
+@lru_cache(maxsize=1)
+def cross_lingual():
+    """Return Sentence-BERT's Spearman correlation on English-Arabic pairs."""
+    pairs = load_pairs("en-ar")
+    scores = [sbert_sim(a, b) for a, b in zip(pairs.sentence1, pairs.sentence2)]
+    return float(spearmanr(scores, pairs.score)[0])
+
+
 ALL_METHODS = {**METHODS, "Sentence-BERT": lambda a, b, l: sbert_sim(a, b)}
 
 if __name__ == "__main__":
     for lang in ("en", "ar"):
         print(evaluate(lang, ALL_METHODS)[1].round(3).to_string(index=False))
 
-    x = load_pairs("en-ar")
-    sims = [sbert_sim(a, b) for a, b in zip(x.sentence1, x.sentence2)]
-    print("en-ar Spearman:", round(spearmanr(sims, x.score)[0], 3))
+    print("en-ar Spearman:", round(cross_lingual(), 3))

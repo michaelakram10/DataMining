@@ -14,20 +14,23 @@ def variants(tok):
 
 
 @lru_cache(maxsize=None)
-def load_vectors(lang):
-    """Keep only the words that appear in our dataset (saves memory)."""
+def load_vectors(lang, extra=200_000):
+    """Load dataset words and frequent vectors for nearest-neighbor search."""
     df = load_pairs(f"{lang}-{lang}")
     toks = [t for s in pd.concat([df.sentence1, df.sentence2]) for t in tokenize(s, lang)]
     needed = {v for t in toks for v in variants(t)}
     name = f"{lang}wiki_20180420_100d"
     path = hf_hub_download(f"Word2vec/wikipedia2vec_{name}", f"{name}.txt")
-    vecs = {}
+    vecs, kept = {}, 0
     with open(path, encoding="utf-8", errors="ignore") as f:
         next(f)  # header line
         for line in f:
+            if line.startswith("ENTITY/"):
+                continue
             word, rest = line.split(" ", 1)
-            if word in needed:
+            if word in needed or kept < extra:
                 vecs[word] = np.array(rest.split(), dtype=np.float32)
+                kept += 1
     coverage = sum(any(v in vecs for v in variants(t)) for t in toks) / len(toks)
     return vecs, coverage
 
@@ -56,6 +59,33 @@ def cosine(a, b):
 
 def w2v_sim(s1, s2, lang, weighted=False):
     return cosine(sent_vec(s1, lang, weighted), sent_vec(s2, lang, weighted))
+
+
+@lru_cache(maxsize=None)
+def word_matrix(lang):
+    """Return normalized word vectors for cosine nearest-neighbor lookup."""
+    words, vectors = [], []
+    for word, vector in load_vectors(lang)[0].items():
+        norm = np.linalg.norm(vector)
+        if norm:
+            words.append(word)
+            vectors.append(vector / norm)
+    return words, np.stack(vectors)
+
+
+def neighbours(word, lang, k=8):
+    """Return the k nearest in-vocabulary words and their cosine scores."""
+    vecs, _ = load_vectors(lang)
+    key = next((v for v in variants(word.strip().lower()) if v in vecs), None)
+    if key is None:
+        return None
+    words, matrix = word_matrix(lang)
+    scores = matrix @ (vecs[key] / (np.linalg.norm(vecs[key]) + 1e-9))
+    indices = [i for i in np.argsort(-scores) if words[i] != key][:k]
+    return pd.DataFrame({
+        "word": [words[i] for i in indices],
+        "similarity": [float(scores[i]) for i in indices],
+    })
 
 
 if __name__ == "__main__":
