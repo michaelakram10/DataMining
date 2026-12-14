@@ -16,6 +16,7 @@ An interactive NLP project for comparing sentence meaning in **English and Arabi
 | --- | --- |
 | **Project overview** | Get oriented, browse the project features, and see the team credits. |
 | **Compare texts** | Compare a sentence pair with six methods. English–Arabic pairs use the multilingual Sentence-BERT model. |
+| **Preprocessing & evaluation** | Inspect tokenization, Arabic normalization, stopword removal, and stemming outputs; view the benchmark evaluation in the same workspace. |
 | **Evaluation** | Compare model scores with human ratings using Pearson and Spearman correlations. Explore charts and download the results as CSV. |
 | **Error analysis** | Review sentence pairs where a selected model’s ranking differs most from the human ranking. |
 | **Cross-lingual** | Evaluate Sentence-BERT on English–Arabic benchmark pairs. |
