@@ -74,11 +74,20 @@ Streamlit will print a local URL to open in your browser. The first run may take
 
 ```text
 .
-├── app.py              # Streamlit interface, preprocessing, models, and evaluation
+├── app.py              # Streamlit application
+├── data.py             # Benchmark dataset loader
+├── preprocess.py       # English and Arabic text normalization
+├── tfidf_sim.py        # TF-IDF similarity functions
+├── w2v_sim.py          # Word2Vec sentence embeddings and similarity
+├── sbert_sim.py        # Sentence-BERT similarity and cross-lingual evaluation
+├── evaluate.py         # Benchmark evaluation and score plots
+├── errors.py           # Error-analysis helpers
 ├── requirements.txt    # Python dependencies
-├── Project_Report.docx # Project report with explanations and complete source appendix
+├── Project_Report.docx # Project report and app.py source appendix
 └── README.md           # Project overview and setup guide
 ```
+
+The similarity and evaluation modules can also be run directly for small command-line demonstrations. The Streamlit interface is started with `streamlit run app.py`.
 
 ## Project team
 
