@@ -46,6 +46,6 @@ ALL_METHODS = {**METHODS, "Sentence-BERT": lambda a, b, l: sbert_sim(a, b)}
 
 if __name__ == "__main__":
     for lang in ("en", "ar"):
-        print(evaluate(lang, ALL_METHODS)[1].round(3).to_string(index=False))
+        print(evaluate(lang)[1].round(3).to_string(index=False))
 
     print("en-ar Spearman:", round(cross_lingual(), 3))
