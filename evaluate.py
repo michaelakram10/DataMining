@@ -11,7 +11,6 @@ METHODS = {
     "TF-IDF - stopwords": lambda a, b, l: tfidf_sim(a, b, l, "clean"),
     "TF-IDF + stemming": lambda a, b, l: tfidf_sim(a, b, l, "stem"),
     "Word2Vec mean": lambda a, b, l: w2v_sim(a, b, l),
-    "Word2Vec TF-IDF weighted": lambda a, b, l: w2v_sim(a, b, l, weighted=True),
 }
 
 
@@ -22,9 +21,7 @@ def _batch_methods():
         "TF-IDF - stopwords": lambda pairs, lang: tfidf_scores(pairs, lang, "clean"),
         "TF-IDF + stemming": lambda pairs, lang: tfidf_scores(pairs, lang, "stem"),
         "Word2Vec mean": lambda pairs, lang: batch_w2v_sim(
-            list(pairs.sentence1), list(pairs.sentence2), lang, weighted=False),
-        "Word2Vec TF-IDF weighted": lambda pairs, lang: batch_w2v_sim(
-            list(pairs.sentence1), list(pairs.sentence2), lang, weighted=True),
+            list(pairs.sentence1), list(pairs.sentence2), lang),
         "Sentence-BERT": lambda pairs, lang: sbert_scores(pairs),
     }
 

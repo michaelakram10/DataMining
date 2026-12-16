@@ -20,7 +20,6 @@ FEATURES = [
     "TF-IDF - stopwords",
     "TF-IDF + stemming",
     "Word2Vec mean",
-    "Word2Vec TF-IDF weighted",
     "Sentence-BERT",
 ]
 
@@ -31,8 +30,7 @@ def feature_frame(pairs, lang):
         "TF-IDF": tfidf_scores(pairs, lang, "basic"),
         "TF-IDF - stopwords": tfidf_scores(pairs, lang, "clean"),
         "TF-IDF + stemming": tfidf_scores(pairs, lang, "stem"),
-        "Word2Vec mean": batch_w2v_sim(list(pairs.sentence1), list(pairs.sentence2), lang, weighted=False),
-        "Word2Vec TF-IDF weighted": batch_w2v_sim(list(pairs.sentence1), list(pairs.sentence2), lang, weighted=True),
+        "Word2Vec mean": batch_w2v_sim(list(pairs.sentence1), list(pairs.sentence2), lang),
         "Sentence-BERT": sbert_scores(pairs),
     }
     return pd.DataFrame(features, columns=FEATURES)

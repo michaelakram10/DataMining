@@ -16,10 +16,10 @@ An interactive NLP project for comparing sentence meaning in **English and Arabi
 | Workspace | What you can do |
 | --- | --- |
 | **Project overview** | Get oriented, browse the project features, and see the team credits. |
-| **Compare texts** | Compare a sentence pair with six methods. English–Arabic pairs use the multilingual Sentence-BERT model. |
+| **Compare texts** | Compare a sentence pair with five methods. English–Arabic pairs use the multilingual Sentence-BERT model. |
 | **Preprocessing & evaluation** | Inspect tokenization, Arabic normalization, stopword removal, and stemming outputs; view the benchmark evaluation in the same workspace. |
 | **Evaluation** | Compare model scores with human ratings using Pearson and Spearman correlations. Explore charts and download the results as CSV. |
-| **Learned ensemble** | During evaluation, train a score combiner on separate English/Arabic STS training pairs and compare it with the six base methods on the held-out SemEval test pairs. |
+| **Learned ensemble** | During evaluation, train a score combiner on separate English/Arabic STS training pairs and compare it with the five base methods on the held-out SemEval test pairs. |
 | **Error analysis** | Review sentence pairs where a selected model’s ranking differs most from the human ranking. |
 | **Cross-lingual** | Evaluate Sentence-BERT on English–Arabic benchmark pairs. |
 | **Nearest words** | Explore neighboring English or Arabic words in Wikipedia2Vec embeddings. |
@@ -32,9 +32,8 @@ Use the **Dark mode** switch in the sidebar to change the app’s appearance.
 - **TF-IDF – stopwords:** TF-IDF after stopword removal. Negation terms are retained because they can change sentence meaning.
 - **TF-IDF + stemming:** TF-IDF after stopword removal and English or Arabic stemming.
 - **Word2Vec mean:** averages the available pretrained word vectors for each sentence.
-- **Word2Vec TF-IDF weighted:** averages word vectors using TF-IDF weights.
 - **Sentence-BERT:** compares multilingual transformer sentence embeddings.
-- **Learned ensemble:** learns from the six method scores. Ridge regression, random forest, extra trees, and gradient boosting are compared with five-fold cross-validation; the selected model is then evaluated on the untouched SemEval test split.
+- **Learned ensemble:** learns from the five method scores. Ridge regression, random forest, extra trees, and gradient boosting are compared with five-fold cross-validation; the selected model is then evaluated on the untouched SemEval test split.
 
 ## Run locally
 

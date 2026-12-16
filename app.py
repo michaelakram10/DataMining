@@ -83,7 +83,7 @@ def page_overview():
     st.markdown("### Your project workspace")
     cols = st.columns(4)
     tiles = [
-        ("01", "Compare", "Score sentences with six methods and a learned ensemble."),
+        ("01", "Compare", "Score sentences with five methods and a learned ensemble."),
         ("02", "Evaluate", "Measure each model's agreement with human ratings."),
         ("03", "Investigate", "Find the sentence pairs models rank incorrectly."),
         ("04", "Explore words", "Discover related words in pretrained vectors."),
@@ -311,7 +311,7 @@ PAGES = {
 st.sidebar.markdown("## Similarity Lab")
 choice = st.sidebar.radio("Explore", list(PAGES), label_visibility="visible")
 st.sidebar.markdown("---")
-st.sidebar.markdown("### About this project\nCompare English and Arabic sentence meaning with six methods, inspect model errors, and evaluate against human ratings.")
+st.sidebar.markdown("### About this project\nCompare English and Arabic sentence meaning with five methods, inspect model errors, and evaluate against human ratings.")
 st.sidebar.markdown("**Languages**\n\n🇬🇧 English · 🇪🇬 العربية")
 with st.sidebar.expander("Project team"):
     for member in TEAM:
