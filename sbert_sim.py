@@ -6,7 +6,7 @@ from sentence_transformers import SentenceTransformer
 
 from data import load_pairs
 from evaluate import METHODS, evaluate
-from ft_sim import NAME as FT_NAME, ft_scores
+from ft_sim import NAME as FT_NAME, ft_scores, ft_sim
 
 MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
