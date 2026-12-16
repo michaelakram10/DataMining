@@ -264,7 +264,7 @@ def page_errors():
     c1, c2, c3 = st.columns(3)
     lang = c1.selectbox("Language", list(LANGS), format_func=LANGS.get)
     method = c2.selectbox("Method", ["TF-IDF", "TF-IDF - stopwords", "TF-IDF + stemming",
-                                     "Word2Vec mean", "Word2Vec TF-IDF ",
+                                     "Word2Vec mean",
                                      "Sentence-BERT"], index=2)
     n = c3.slider("Number of pairs", 3, 20, 5)
     if st.button("Show worst pairs", type="primary"):
