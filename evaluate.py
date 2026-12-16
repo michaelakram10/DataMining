@@ -25,7 +25,10 @@ def _batch_methods():
         "Word2Vec mean": lambda pairs, lang: batch_w2v_sim(
             list(pairs.sentence1), list(pairs.sentence2), lang),
         "Sentence-BERT": lambda pairs, lang: sbert_scores(pairs),
-        "Finetuned Sentence-BERT": lambda pairs, lang: ft_scores(pairs),
+        "Finetuned Sentence-BERT": lambda pairs, lang: ft_scores(
+    list(pairs.sentence1), list(pairs.sentence2)
+),
+
     }
 
 

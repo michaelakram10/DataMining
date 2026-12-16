@@ -7,12 +7,14 @@ import re
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
+
 from data import load_pairs
 from errors import worst_pairs
+from evaluate import METHODS, evaluate as _run_eval
+from ft_sim import NAME as FT_NAME, ft_scores, ft_sim
 from preprocess import normalize_ar, prep, tokenize
 from sbert_sim import ALL_METHODS, MODEL as SBERT_NAME, cross_lingual, sbert_sim
 from w2v_sim import load_vectors, neighbours
-from ft_sim import NAME as FT_NAME, ft_scores, ft_sim
 
 st.set_page_config(page_title="Bilingual Sentence Similarity Lab", page_icon="🧠", layout="wide")
 
@@ -23,6 +25,7 @@ TEAM = [
     "Yousef Basem Eldesouky",
     "Mohamed Mohamed Fawzy",
 ]
+
 dark_mode = st.sidebar.toggle("Dark mode", value=False, key="dark_mode")
 palette = {
     "bg": "#101820" if dark_mode else "#f4f8f8",
@@ -33,6 +36,7 @@ palette = {
     "line": "#30434d" if dark_mode else "#e1eaec",
     "accent": "#43c5b5" if dark_mode else "#087e78",
 }
+
 # Theme is selected in the app itself, so switching does not depend on the
 # operating system or Streamlit's browser-level theme preference.
 st.markdown(f"""
@@ -57,13 +61,16 @@ textarea,input,[data-baseweb="select"] > div {{unicode-bidi:plaintext;text-align
 """, unsafe_allow_html=True)
 
 LANGS = {"en": "English", "ar": "Arabic"}
+
+
 def all_sims(s1, s2, lang):
     return {name: method(s1, s2, lang) for name, method in ALL_METHODS.items()}
 
 
 @st.cache_data(show_spinner="Scoring all sentence pairs...")
 def evaluate(lang):
-    return evaluate_baselines(lang)
+    """Returns (preds, results) for the given language code."""
+    return _run_eval(lang)
 
 
 # ---------- Pages ----------
@@ -106,14 +113,28 @@ def page_compare():
     st.caption("Explore how six similarity methods judge the meaning of a sentence pair.")
     examples = [("car", "automobile"), ("سيارة", "عربة"), ("He is happy", "He is not happy")]
     st.markdown("**Try a sample pair**")
-    for col, (a, b) in zip(st.columns(3), examples):
-        col.button(f"{a}  ↔  {b}", on_click=set_example, args=(a, b), width="stretch")
+    for idx, (col, (a, b)) in enumerate(zip(st.columns(3), examples)):
+        col.button(
+            f"{a}  ↔  {b}",
+            key=f"sample_pair_{idx}",
+            on_click=set_example,
+            args=(a, b),
+            use_container_width=True,
+        )
     left, right = st.columns(2)
-    a = left.text_area("Sentence A", key="text1", height=145,
-                       placeholder="Type or paste a sentence…")
-    b = right.text_area("Sentence B", key="text2", height=145,
-                        placeholder="Type or paste a sentence…")
-    if not st.button("✦  Compare sentences", type="primary", width="stretch"):
+    a = left.text_area(
+        "Sentence A",
+        key="text1",
+        height=145,
+        placeholder="Type or paste a sentence…",
+    )
+    b = right.text_area(
+        "Sentence B",
+        key="text2",
+        height=145,
+        placeholder="Type or paste a sentence…",
+    )
+    if not st.button("✦  Compare sentences", type="primary", use_container_width=True):
         return
     if not a.strip() or not b.strip():
         st.warning("Enter both texts, then compare.")
@@ -124,42 +145,63 @@ def page_compare():
         scores = {"Sentence-BERT": sbert_sim(a, b)}
     else:
         scores = all_sims(a, b, "ar" if ar[0] else "en")
-    scores[FT_NAME] = ft_sim(a, b)   # works for same-language and mixed pairs
+    scores[FT_NAME] = ft_sim(a, b)  # works for same-language and mixed pairs
     best = max(scores, key=scores.get)
     st.success(f"Closest match by this set of methods: **{best}** ({scores[best]:.3f})")
     table = pd.DataFrame({"Method": list(scores), "Cosine similarity": list(scores.values())})
     st.dataframe(
-        table, hide_index=True, width="stretch",
+        table,
+        hide_index=True,
+        use_container_width=True,
         column_config={"Cosine similarity": st.column_config.NumberColumn(format="%.3f")},
     )
     st.caption("Higher cosine similarity indicates more similar representations. Results are model estimates, not human judgments.")
 
 
-def page_evaluation():
+def page_evaluation(key_suffix="page"):
     st.header("Evaluation on SemEval-2017 STS")
-    st.caption("Compare each method with human similarity ratings on 250 sentence pairs per language.")
+    st.caption("Compare each method with human similarity ratings.")
     st.info("Pearson measures linear agreement; Spearman measures whether model and human rankings move together. Both range from −1 to 1.")
     st.caption("Models are cached for the current app session.")
-    if st.button("Run evaluation", type="primary"):
-        st.session_state.run_eval = True
-    if not st.session_state.get("run_eval"):
+
+    run_flag_key = f"run_eval_{key_suffix}"
+    if st.button("Run evaluation", type="primary", key=f"btn_run_eval_{key_suffix}"):
+        st.session_state[run_flag_key] = True
+    if not st.session_state.get(run_flag_key):
         return
+
     outputs = {l: evaluate(l) for l in LANGS}
     results = pd.concat([outputs[l][1] for l in LANGS], ignore_index=True)
+
     st.subheader("Method scorecard")
-    st.dataframe(results.pivot(index="method", columns="language",
-                               values=["Pearson", "Spearman", "MAE", "MSE", "Accuracy"]).round(3),
-                 width="stretch")
-    leaders = results.loc[results.groupby("language").Spearman.idxmax(),
-                          ["language", "method", "Pearson", "Spearman", "MAE", "MSE", "Accuracy"]]
+    st.dataframe(
+        results.pivot(
+            index="method",
+            columns="language",
+            values=["Pearson", "Spearman", "MAE", "MSE", "Accuracy"],
+        ).round(3),
+        use_container_width=True,
+    )
+
+    leaders = results.loc[
+        results.groupby("language").Spearman.idxmax(),
+        ["language", "method", "Pearson", "Spearman", "MAE", "MSE", "Accuracy"],
+    ]
     st.markdown("#### Best held-out method by language")
-    st.dataframe(leaders, hide_index=True, width="stretch")
-    st.download_button("Download results.csv", results.to_csv(index=False),
-                       "results.csv", "text/csv")
+    st.dataframe(leaders, hide_index=True, use_container_width=True)
+
+    st.download_button(
+        "Download results.csv",
+        results.to_csv(index=False),
+        "results.csv",
+        "text/csv",
+        key=f"download_results_{key_suffix}",
+    )
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
     results.pivot(index="method", columns="language", values="Spearman").plot.barh(
-        ax=ax, title="Spearman correlation")
+        ax=ax, title="Spearman correlation"
+    )
     fig.tight_layout()
     st.pyplot(fig)
     plt.close(fig)
@@ -170,7 +212,7 @@ def page_evaluation():
         df = load_pairs(f"{l}-{l}")
         fig, axes = plt.subplots(2, 4, figsize=(14, 7), sharex=True)
         for ax, m in zip(axes.flat, preds):
-            ax.scatter(df.score, preds[m], s=8, alpha=.5)
+            ax.scatter(df.score, preds[m], s=8, alpha=0.5)
             ax.set_title(m)
         for ax in axes.flat[len(preds):]:
             ax.set_visible(False)
@@ -183,14 +225,22 @@ def page_evaluation():
 def page_preprocessing():
     st.subheader("Preprocessing output")
     st.caption("Enter a sentence to inspect the tokens produced at each preprocessing step.")
-    lang = st.selectbox("Text language", list(LANGS), format_func=LANGS.get,
-                        key="preprocess_language")
+    lang = st.selectbox(
+        "Text language",
+        list(LANGS),
+        format_func=LANGS.get,
+        key="preprocess_language",
+    )
     samples = {
         "en": "The children are not playing in the garden.",
         "ar": "الأطفال لا يلعبون في الحديقة.",
     }
-    text = st.text_area("Text to preprocess", value=samples[lang],
-                        key=f"preprocess_text_{lang}", height=110)
+    text = st.text_area(
+        "Text to preprocess",
+        value=samples[lang],
+        key=f"preprocess_text_{lang}",
+        height=110,
+    )
     if not text.strip():
         st.info("Enter some text to see the preprocessing output.")
         return
@@ -205,12 +255,14 @@ def page_preprocessing():
     count_cols[2].metric("After stemming", len(stemmed_tokens))
     rows = [
         {"Stage": "Tokenization", "Output": " · ".join(raw_tokens)},
-        {"Stage": "Arabic normalization" if lang == "ar" else "Normalized tokens",
-         "Output": " · ".join(normalized)},
+        {
+            "Stage": "Arabic normalization" if lang == "ar" else "Normalized tokens",
+            "Output": " · ".join(normalized),
+        },
         {"Stage": "Stopword removal", "Output": " · ".join(clean_tokens)},
         {"Stage": "Stemming", "Output": " · ".join(stemmed_tokens)},
     ]
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
     st.caption("Negation words such as “not” and “لا” are kept during stopword removal because they can reverse a sentence’s meaning.")
 
 
@@ -221,32 +273,39 @@ def page_preprocessing_evaluation():
     with preprocessing_tab:
         page_preprocessing()
     with evaluation_tab:
-        page_evaluation()
+        page_evaluation(key_suffix="tab")
 
 
 def page_errors():
     st.header("Error analysis")
     st.caption("Find sentence pairs that are hardest for a selected method to rank correctly.")
-    st.write("Pairs where a method's ranking disagrees most with the human ranking. "
-             "Read them and label the cause: negation, paraphrase, word order or missing words.")
+    st.write(
+        "Pairs where a method's ranking disagrees most with the human ranking. "
+        "Read them and label the cause: negation, paraphrase, word order or missing words."
+    )
     c1, c2, c3 = st.columns(3)
-    lang = c1.selectbox("Language", list(LANGS), format_func=LANGS.get)
-    method = c2.selectbox("Method", ["TF-IDF", "TF-IDF - stopwords", "TF-IDF + stemming",
-                                     "Word2Vec mean",
-                                     "Sentence-BERT"], index=2)
-    n = c3.slider("Number of pairs", 3, 20, 5)
+    lang = c1.selectbox("Language", list(LANGS), format_func=LANGS.get, key="err_lang")
+    method = c2.selectbox(
+        "Method",
+        ["TF-IDF", "TF-IDF - stopwords", "TF-IDF + stemming", "Word2Vec mean", "Sentence-BERT"],
+        index=2,
+        key="err_method",
+    )
+    n = c3.slider("Number of pairs", 3, 20, 5, key="err_n")
     if st.button("Show worst pairs", type="primary"):
         st.session_state.show_errors = True
     if not st.session_state.get("show_errors"):
         return
-    st.dataframe(worst_pairs(lang, method, n), hide_index=True, width="stretch")
+    st.dataframe(worst_pairs(lang, method, n), hide_index=True, use_container_width=True)
 
 
 def page_cross():
     st.header("Cross-lingual: English vs Arabic")
     st.caption("Test whether a multilingual model can compare sentences written in different languages.")
-    st.write("TF-IDF cannot match different alphabets and the two Word2Vec spaces are not "
-             "aligned, so only Sentence-BERT is used.")
+    st.write(
+        "TF-IDF cannot match different alphabets and the two Word2Vec spaces are not "
+        "aligned, so only Sentence-BERT is used."
+    )
     if st.button("Run cross-lingual test", type="primary"):
         st.metric("Sentence-BERT en-ar Spearman", f"{cross_lingual():.3f}")
         df = load_pairs("en-ar")
@@ -258,22 +317,22 @@ def page_words():
     st.header("Nearest words")
     st.caption("Explore which words have the closest Wikipedia2Vec embeddings.")
     c1, c2, c3 = st.columns([1, 2, 1])
-    lang = c1.selectbox("Language", list(LANGS), format_func=LANGS.get)
-    word = c2.text_input("Word", placeholder="university or جامعة")
-    k = c3.slider("Results", 3, 20, 8)
+    lang = c1.selectbox("Language", list(LANGS), format_func=LANGS.get, key="words_lang")
+    word = c2.text_input("Word", placeholder="university or جامعة", key="words_query")
+    k = c3.slider("Results", 3, 20, 8, key="words_k")
     if word.strip():
         table = neighbours(word, lang, k)
         if table is None:
             st.warning("This word is not in the vocabulary. Try another spelling or language.")
         else:
-            st.dataframe(table, hide_index=True, width="stretch")
+            st.dataframe(table, hide_index=True, use_container_width=True)
 
 
 PAGES = {
     "⌂  Project overview": page_overview,
     "✦  Compare texts": page_compare,
     "⚙  Preprocessing & evaluation": page_preprocessing_evaluation,
-    "▥  Evaluation": page_evaluation,
+    "▥  Evaluation": lambda: page_evaluation(key_suffix="page"),
     "⌕  Error analysis": page_errors,
     "⇄  Cross-lingual": page_cross,
     "◉  Nearest words": page_words,
@@ -282,7 +341,10 @@ PAGES = {
 st.sidebar.markdown("## Similarity Lab")
 choice = st.sidebar.radio("Explore", list(PAGES), label_visibility="visible")
 st.sidebar.markdown("---")
-st.sidebar.markdown("### About this project\nCompare English and Arabic sentence meaning with five methods, inspect model errors, and evaluate against human ratings.")
+st.sidebar.markdown(
+    "### About this project\nCompare English and Arabic sentence meaning with five methods, "
+    "inspect model errors, and evaluate against human ratings."
+)
 st.sidebar.markdown("**Languages**\n\n🇬🇧 English · 🇪🇬 العربية")
 with st.sidebar.expander("Project team"):
     for member in TEAM:
@@ -295,4 +357,5 @@ st.sidebar.markdown(
     "- [Sentence Transformers](https://sbert.net/) ([paper](https://arxiv.org/abs/1908.10084))\n"
     f"- [Model used](https://huggingface.co/{SBERT_NAME})"
 )
+
 PAGES[choice]()
