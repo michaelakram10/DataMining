@@ -7,13 +7,12 @@ import re
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
-
 from data import load_pairs
-from ensemble import ensemble_similarity, evaluate_baselines, evaluate_ensemble
 from errors import worst_pairs
 from preprocess import normalize_ar, prep, tokenize
 from sbert_sim import ALL_METHODS, MODEL as SBERT_NAME, cross_lingual, sbert_sim
 from w2v_sim import load_vectors, neighbours
+from ft_sim import NAME as FT_NAME, ft_scores, ft_sim
 
 st.set_page_config(page_title="Bilingual Sentence Similarity Lab", page_icon="🧠", layout="wide")
 
@@ -83,7 +82,7 @@ def page_overview():
     st.markdown("### Your project workspace")
     cols = st.columns(4)
     tiles = [
-        ("01", "Compare", "Score sentences with five methods and a learned ensemble."),
+        ("01", "Compare", "Score sentences with six methods."),
         ("02", "Evaluate", "Measure each model's agreement with human ratings."),
         ("03", "Investigate", "Find the sentence pairs models rank incorrectly."),
         ("04", "Explore words", "Discover related words in pretrained vectors."),
@@ -113,11 +112,7 @@ def page_compare():
     a = left.text_area("Sentence A", key="text1", height=145,
                        placeholder="Type or paste a sentence…")
     b = right.text_area("Sentence B", key="text2", height=145,
-                       placeholder="Type or paste a sentence…")
-    include_ensemble = st.checkbox(
-        "Include the learned ensemble estimate",
-        help="First use trains and selects a score-combining model on separate STS training data.",
-    )
+                        placeholder="Type or paste a sentence…")
     if not st.button("✦  Compare sentences", type="primary", width="stretch"):
         return
     if not a.strip() or not b.strip():
@@ -129,6 +124,7 @@ def page_compare():
         scores = {"Sentence-BERT": sbert_sim(a, b)}
     else:
         scores = all_sims(a, b, "ar" if ar[0] else "en")
+    scores[FT_NAME] = ft_sim(a, b)   # works for same-language and mixed pairs
     best = max(scores, key=scores.get)
     st.success(f"Closest match by this set of methods: **{best}** ({scores[best]:.3f})")
     table = pd.DataFrame({"Method": list(scores), "Cosine similarity": list(scores.values())})
@@ -137,55 +133,27 @@ def page_compare():
         column_config={"Cosine similarity": st.column_config.NumberColumn(format="%.3f")},
     )
     st.caption("Higher cosine similarity indicates more similar representations. Results are model estimates, not human judgments.")
-    if include_ensemble:
-        if ar[0] != ar[1]:
-            st.info("The learned ensemble is trained for same-language pairs; this mixed-language pair uses Sentence-BERT.")
-        else:
-            lang = "ar" if ar[0] else "en"
-            with st.spinner("Training the ensemble on separate sentence-pair data…"):
-                estimate = ensemble_similarity(a, b, lang)
-            st.metric("Learned ensemble estimate", f"{estimate:.2f} / 5")
-            st.caption("This is a predicted human similarity rating on a 0–5 scale, shown separately from cosine scores.")
 
 
 def page_evaluation():
     st.header("Evaluation on SemEval-2017 STS")
     st.caption("Compare each method with human similarity ratings on 250 sentence pairs per language.")
     st.info("Pearson measures linear agreement; Spearman measures whether model and human rankings move together. Both range from −1 to 1.")
-    st.caption("The first run also computes ensemble features for thousands of training pairs and may take several minutes; models are cached for the current app session.")
+    st.caption("Models are cached for the current app session.")
     if st.button("Run evaluation", type="primary"):
         st.session_state.run_eval = True
     if not st.session_state.get("run_eval"):
         return
-    st.info("The ensemble is trained on a separate STS corpus. Mirrored pairs and exact matches to the SemEval test set are removed; model candidates are selected with five-fold cross-validation on training data.")
     outputs = {l: evaluate(l) for l in LANGS}
     results = pd.concat([outputs[l][1] for l in LANGS], ignore_index=True)
-    selected = {}
-    for lang, language_name in LANGS.items():
-        with st.spinner(f"Training and evaluating the {language_name} ensemble…"):
-            predictions, model_info = evaluate_ensemble(lang)
-        preds = outputs[lang][0].copy()
-        preds["Learned ensemble"] = predictions
-        outputs[lang] = (preds, outputs[lang][1])
-        selected[language_name] = model_info
-        results = pd.concat([results, pd.DataFrame([{
-            "language": lang,
-            "method": "Learned ensemble",
-            "Pearson": model_info["Pearson"],
-            "Spearman": model_info["Spearman"],
-        }])], ignore_index=True)
     st.subheader("Method scorecard")
     st.dataframe(results.pivot(index="method", columns="language",
-                               values=["Pearson", "Spearman"]).round(3),
+                               values=["Pearson", "Spearman", "MAE", "MSE", "Accuracy"]).round(3),
                  width="stretch")
     leaders = results.loc[results.groupby("language").Spearman.idxmax(),
-                          ["language", "method", "Pearson", "Spearman"]]
+                          ["language", "method", "Pearson", "Spearman", "MAE", "MSE", "Accuracy"]]
     st.markdown("#### Best held-out method by language")
     st.dataframe(leaders, hide_index=True, width="stretch")
-    st.caption("Ensemble selection: " + " · ".join(
-        f"{language}: {info['Selected model']} (5-fold training Spearman {info['CV scores'][info['Selected model']]:.3f}, {info['Training pairs']:,} pairs)"
-        for language, info in selected.items()
-    ))
     st.download_button("Download results.csv", results.to_csv(index=False),
                        "results.csv", "text/csv")
 
@@ -280,7 +248,10 @@ def page_cross():
     st.write("TF-IDF cannot match different alphabets and the two Word2Vec spaces are not "
              "aligned, so only Sentence-BERT is used.")
     if st.button("Run cross-lingual test", type="primary"):
-        st.metric("en-ar Spearman correlation", f"{cross_lingual():.3f}")
+        st.metric("Sentence-BERT en-ar Spearman", f"{cross_lingual():.3f}")
+        df = load_pairs("en-ar")
+        pred = pd.Series(ft_scores(df["sentence1"], df["sentence2"]), index=df.index)
+        st.metric("Fine-tuned en-ar Spearman", f"{pred.corr(df.score, method='spearman'):.3f}")
 
 
 def page_words():

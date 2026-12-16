@@ -6,6 +6,7 @@ from sentence_transformers import SentenceTransformer
 
 from data import load_pairs
 from evaluate import METHODS, evaluate
+from ft_sim import NAME as FT_NAME, ft_scores
 
 MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
@@ -42,7 +43,7 @@ def cross_lingual():
     return float(spearmanr(scores, pairs.score)[0])
 
 
-ALL_METHODS = {**METHODS, "Sentence-BERT": lambda a, b, l: sbert_sim(a, b)}
+ALL_METHODS = {**METHODS, "Sentence-BERT": lambda a, b, l: sbert_sim(a, b), FT_NAME: ft_sim}
 
 if __name__ == "__main__":
     for lang in ("en", "ar"):

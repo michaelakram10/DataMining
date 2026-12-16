@@ -1,6 +1,7 @@
 import matplotlib.pyplot as plt
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
+from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 from data import load_pairs
 from tfidf_sim import tfidf_sim, tfidf_scores
@@ -16,6 +17,7 @@ METHODS = {
 
 def _batch_methods():
     from sbert_sim import sbert_scores
+    from ft_sim import ft_scores
     return {
         "TF-IDF": lambda pairs, lang: tfidf_scores(pairs, lang, "basic"),
         "TF-IDF - stopwords": lambda pairs, lang: tfidf_scores(pairs, lang, "clean"),
@@ -23,6 +25,7 @@ def _batch_methods():
         "Word2Vec mean": lambda pairs, lang: batch_w2v_sim(
             list(pairs.sentence1), list(pairs.sentence2), lang),
         "Sentence-BERT": lambda pairs, lang: sbert_scores(pairs),
+        "Finetuned Sentence-BERT": lambda pairs, lang: ft_scores(pairs),
     }
 
 
@@ -36,7 +39,10 @@ def evaluate(lang, methods=None):
     results = pd.DataFrame([
         {"language": lang, "method": m,
          "Pearson": float(pearsonr(preds[m], df.score).statistic),
-         "Spearman": float(spearmanr(preds[m], df.score).statistic)}
+         "Spearman": float(spearmanr(preds[m], df.score).statistic),
+         "MAE": float(mean_absolute_error(df.score, preds[m])),
+         "MSE": float(mean_squared_error(df.score, preds[m])),
+         "Accuracy": float((abs(preds[m] - df.score) <= 0.5).mean())}
         for m in preds
     ])
     return preds, results

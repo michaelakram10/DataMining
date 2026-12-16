@@ -7,8 +7,7 @@ An interactive NLP project for comparing sentence meaning in **English and Arabi
 - **Languages:** English and Arabic, with English–Arabic comparison through Sentence-BERT
 - **Application:** Streamlit web app
 - **Benchmark:** SemEval-2017 STS cross-lingual dataset, loaded from Hugging Face Datasets
-- **Methods:** TF-IDF, Word2Vec, and multilingual Sentence-BERT
-- **Learned ensemble:** a per-language score-combining regressor, selected from four candidates using five-fold cross-validation
+- **Methods:** TF-IDF, Word2Vec, multilingual Sentence-BERT, and fine-tuned Sentence-BERT (sts-ar-en)
 - **Interface:** Project overview, example comparisons, light and dark themes, and analysis tools
 
 ## Features
@@ -16,10 +15,9 @@ An interactive NLP project for comparing sentence meaning in **English and Arabi
 | Workspace | What you can do |
 | --- | --- |
 | **Project overview** | Get oriented, browse the project features, and see the team credits. |
-| **Compare texts** | Compare a sentence pair with five methods. English–Arabic pairs use the multilingual Sentence-BERT model. |
+| **Compare texts** | Compare a sentence pair with six methods. English–Arabic pairs use the multilingual Sentence-BERT model. |
 | **Preprocessing & evaluation** | Inspect tokenization, Arabic normalization, stopword removal, and stemming outputs; view the benchmark evaluation in the same workspace. |
-| **Evaluation** | Compare model scores with human ratings using Pearson and Spearman correlations. Explore charts and download the results as CSV. |
-| **Learned ensemble** | During evaluation, train a score combiner on separate English/Arabic STS training pairs and compare it with the five base methods on the held-out SemEval test pairs. |
+| **Evaluation** | Compare model scores with human ratings using Pearson, Spearman, MAE, MSE, and Accuracy. Explore charts and download the results as CSV. |
 | **Error analysis** | Review sentence pairs where a selected model’s ranking differs most from the human ranking. |
 | **Cross-lingual** | Evaluate Sentence-BERT on English–Arabic benchmark pairs. |
 | **Nearest words** | Explore neighboring English or Arabic words in Wikipedia2Vec embeddings. |
@@ -33,7 +31,7 @@ Use the **Dark mode** switch in the sidebar to change the app’s appearance.
 - **TF-IDF + stemming:** TF-IDF after stopword removal and English or Arabic stemming.
 - **Word2Vec mean:** averages the available pretrained word vectors for each sentence.
 - **Sentence-BERT:** compares multilingual transformer sentence embeddings.
-- **Learned ensemble:** learns from the five method scores. Ridge regression, random forest, extra trees, and gradient boosting are compared with five-fold cross-validation; the selected model is then evaluated on the untouched SemEval test split.
+- **Finetuned Sentence-BERT (sts-ar-en):** fine-tuned multilingual transformer on bilingual STS training data, used for same-language and cross-lingual pairs.
 
 ## Run locally
 
@@ -71,7 +69,7 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Streamlit will print a local URL to open in your browser. The first run may take longer while the app downloads the benchmark and training datasets, NLTK stopwords, pretrained Word2Vec vectors, and Sentence-BERT model. Training the learned ensemble scores thousands of sentence pairs and may take several minutes. Internet access is needed for these resources.
+Streamlit will print a local URL to open in your browser. The first run may take longer while the app downloads the benchmark dataset, NLTK stopwords, pretrained Word2Vec vectors, and Sentence-BERT model. The fine-tuned model is loaded from the local `sts-ar-en/` folder. Internet access is needed for these resources.
 
 ## Project files
 
@@ -79,14 +77,15 @@ Streamlit will print a local URL to open in your browser. The first run may take
 .
 ├── app.py              # Streamlit application
 ├── data.py             # Benchmark dataset loader
+├── evaluate.py         # Benchmark evaluation and score plots
+├── errors.py           # Error-analysis helpers
+├── ft_sim.py           # Fine-tuned Sentence-BERT similarity (local sts-ar-en model)
 ├── preprocess.py       # English and Arabic text normalization
+├── sbert_sim.py        # Sentence-BERT similarity and cross-lingual evaluation
 ├── tfidf_sim.py        # TF-IDF similarity functions
 ├── w2v_sim.py          # Word2Vec sentence embeddings and similarity
-├── sbert_sim.py        # Sentence-BERT similarity and cross-lingual evaluation
-├── evaluate.py         # Benchmark evaluation and score plots
-├── ensemble.py         # Cross-validated score-combining regressors
-├── errors.py           # Error-analysis helpers
 ├── requirements.txt    # Python dependencies
+├── sts-ar-en/          # Fine-tuned Sentence-BERT model (local)
 ├── Project_Report.docx # Project report and complete application/module source listings
 └── README.md           # Project overview and setup guide
 ```
@@ -109,7 +108,9 @@ See [Project_Report.docx](Project_Report.docx) for the project objectives, featu
 
 Similarity scores are model estimates. Pearson and Spearman correlations summarize agreement with human ratings across benchmark examples; they do not guarantee that a model understands every individual sentence. Word2Vec results depend on how many input words are present in its vocabulary.
 
-The current held-out run used 250 SemEval-2017 STS pairs per language. The learned ensemble was selected from Ridge, Random Forest, Extra Trees, and Gradient Boosting with five-fold cross-validation on separate training pairs. English selected Ridge regression (Spearman **0.889**, Pearson **0.892**) and improved over the strongest individual method, Sentence-BERT (Spearman **0.869**). Arabic selected Gradient Boosting (Spearman **0.778**, Pearson **0.777**); Sentence-BERT remained the Arabic leader (Spearman **0.792**, Pearson **0.789**). The English-Arabic Sentence-BERT score was Spearman **0.812**. See [Project_Report.docx](Project_Report.docx) for the full method-by-method comparison and evaluation details.
+Evaluation reports Pearson, Spearman, MAE (mean absolute error), MSE (mean squared error), and Accuracy (fraction of predictions within ±0.5 of the human score, 0 to 1).
+
+The current held-out run used 250 SemEval-2017 STS pairs per language. The English-Arabic Sentence-BERT score was Spearman **0.812**. See [Project_Report.docx](Project_Report.docx) for the full method-by-method comparison and evaluation details.
 
 ## References
 
